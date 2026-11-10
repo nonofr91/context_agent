@@ -18,6 +18,7 @@ from ex_app.lib.all_tools.context_chat import get_context_chat_providers
 from ex_app.lib.all_tools.lib.tz import user_timezone_async, weekday_date
 from ex_app.lib.all_tools.nextcloud_links import get_absolute_base_url
 from ex_app.lib.all_tools.skills import list_skills_metadata
+from ex_app.lib.attachments import current_input_attachments, task_input_attachments
 from ex_app.lib.context_window import CHARS_PER_TOKEN, MIN_CONTEXT_BUDGET, conversation_budget, render_transcripts, select_context, truncate_text
 from ex_app.lib.graph import CONFIRM_TOOLS_NODE, AgentState, answer_denied_calls, get_graph, model_for_turn
 from ex_app.lib.jsonplus import JsonPlusSerializer
@@ -164,6 +165,11 @@ async def react(
 		stream_output: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
 ):
 	multimodal = task.get('type') == MULTIMODAL_INTERACTION
+	# The conversation's attachments belong to the tool runtime, not the
+	# model context: the model gets pixels or nothing, tools need file ids.
+	# Tools called from this task read them from here, at call time.
+	# (Model binding happens later, in ChatWithNextcloud construction.)
+	current_input_attachments.set(task_input_attachments(task))
 
 	tools = await get_tools(nc)
 	policy = await get_confirmation_policy(nc)
